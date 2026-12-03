@@ -47,11 +47,15 @@ class Snake:
         # Game state flags
         self.moving_fruit = moving_fruit
         self.game_over = False  #!< Tracks if game has ended due to collision
+        self.game_won = False
         self.is_eating = False  #!< Tracks if snake is currently eating food
         
         # Snake properties
         self.snake_list = []    #!< List of coordinates for each snake segment
         self.snake_length = 1   #!< Current length of the snake
+        self.walls = []
+        self.max_walls = 3
+        self.wall_length = 3
         
         # Position and movement
         self.position = np.array([
@@ -102,6 +106,17 @@ class Snake:
                 self.game_over = True
                 print("Game over: Own body crash")
 
+        # Check dynamic wall collisions
+        for wall in self.walls:
+            for cell in wall:
+                if np.array_equal(self.position, cell):
+                    self.game_over = True
+                    print("Game over: Dynamic wall collision")
+                    break
+
+            if self.game_over:
+                break
+
     def update_snake_list(self):
         """! Update the list of snake body segments.
         
@@ -115,18 +130,88 @@ class Snake:
         if len(self.snake_list) > self.snake_length:
             del self.snake_list[0]
 
+    def create_wall(self):
+        possible_walls = []
+
+        # Get all occupied positions
+        occupied = (
+            self.snake_list
+            + [self.position.tolist()]
+            + [self.food_position.tolist()]
+            + [cell for wall in self.walls for cell in wall]
+        )
+
+        for x in range(0, self.SCREEN_WIDTH, self.SNAKE_BLOCK):
+            for y in range(0, self.SCREEN_HEIGHT, self.SNAKE_BLOCK):
+
+                for orientation in ["horizontal", "vertical"]:
+
+                    if orientation == "horizontal":
+                        wall = [
+                            [x + i * self.SNAKE_BLOCK, y]
+                            for i in range(self.wall_length)
+                        ]
+                    else:
+                        wall = [
+                            [x, y + i * self.SNAKE_BLOCK]
+                            for i in range(self.wall_length)
+                        ]
+
+                    # Keep walls inside screen boundaries
+                    if any(
+                        wx >= self.SCREEN_WIDTH or wy >= self.SCREEN_HEIGHT
+                        for wx, wy in wall
+                    ):
+                        continue
+
+                    # Prevent overlap with snake, food, or other walls
+                    if any(cell in occupied for cell in wall):
+                        continue
+
+                    possible_walls.append(wall)
+
+        if not possible_walls:
+            return
+
+        # Remove oldest wall when maximum is reached
+        if len(self.walls) >= self.max_walls:
+            self.walls.pop(0)
+
+        # Add a randomly selected wall
+        self.walls.append(random.choice(possible_walls))
+
+
     def create_food(self):
-        """! Generate new food at random position.
-        
-        Places food randomly on screen with constraints:
-        - Aligns to SNAKE_BLOCK grid
-        - Keeps full blocks within screen boundaries
-        - Uses integer division and multiplication to ensure proper alignment
-        """
-        self.food_position = np.array((
-            round(random.randrange(0, self.SCREEN_WIDTH - self.SNAKE_BLOCK) / 10.0) * 10.0,
-            round(random.randrange(0, self.SCREEN_HEIGHT - self.SNAKE_BLOCK) / 10.0) * 10.0
-        ))
+        """Generate food at a random unoccupied grid position."""
+        available_positions = []
+
+        # Collect all occupied wall cells
+        wall_cells = [
+            cell
+            for wall in self.walls
+            for cell in wall
+        ]
+
+        for x in range(0, self.SCREEN_WIDTH, self.SNAKE_BLOCK):
+            for y in range(0, self.SCREEN_HEIGHT, self.SNAKE_BLOCK):
+                position = [x, y]
+
+                # Avoid snake head, body, and all wall cells
+                if (not np.array_equal(position, self.position)
+                    and not any(np.array_equal(position, segment)
+                                for segment in self.snake_list)
+                    and position not in wall_cells):
+
+                    available_positions.append(position)
+
+        if available_positions:
+            self.food_position = np.array(
+                random.choice(available_positions)
+            )
+        else:
+            self.food_position = None
+            self.game_won = True
+            self.game_over = True
         
         self.food_velocity = np.array([0,0])
         if self.moving_fruit:
@@ -146,6 +231,7 @@ class Snake:
         if self.is_eating:
             self.snake_length += 1
             self.create_food()
+            self.create_wall()
 
     def process(self):
         """! Process one complete game tick.
