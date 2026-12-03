@@ -54,7 +54,7 @@ class Snake:
         self.snake_list = []    #!< List of coordinates for each snake segment
         self.snake_length = 1   #!< Current length of the snake
         self.walls = []
-        self.max_walls = 3
+        self.max_walls = 0
         self.wall_length = 3
         
         # Position and movement
@@ -174,7 +174,7 @@ class Snake:
             return
 
         # Remove oldest wall when maximum is reached
-        if len(self.walls) >= self.max_walls:
+        if len(self.walls) >= self.max_walls and len(self.walls):
             self.walls.pop(0)
 
         # Add a randomly selected wall
@@ -206,7 +206,7 @@ class Snake:
 
         if available_positions:
             self.food_position = np.array(
-                random.choice(available_positions)
+                random.choice(available_positions), dtype=np.float64
             )
         else:
             self.food_position = None
@@ -215,6 +215,7 @@ class Snake:
         
         self.food_velocity = np.array([0,0])
         if self.moving_fruit:
+            print("bouncing v")
             self.food_velocity = self.generate_bouncing_velocity() * self.BOUNCING_FRUIT_SPEED
         self.bouncing_fruit = bouncing_fruit.Bouncing_Fruit(self.food_position, self.food_velocity)
 

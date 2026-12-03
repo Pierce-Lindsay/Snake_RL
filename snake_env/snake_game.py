@@ -241,14 +241,16 @@ class SnakeGame(snake.Snake):
 class Bouncing_Snake_Game(SnakeGame):
     def __init__(self):
         super().__init__(bouncing=True)
+class Extra_Walls_Snake_Game(SnakeGame):
+    def __init__(self):
+        super().__init__(bouncing=False)
+        self.select_wall_count()
 
 if __name__ == "__main__":
-    game = SnakeGame()
-    game.select_wall_count()
 
+    #game = Bouncing_Snake_Game()
+    game = Extra_Walls_Snake_Game()
     if not game.close_window:
         game.play()
     else:
         pygame.quit()
-    game = Bouncing_Snake_Game()
-    game.play()
