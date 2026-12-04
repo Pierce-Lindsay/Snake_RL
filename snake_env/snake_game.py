@@ -135,6 +135,7 @@ class SnakeGame(snake.Snake):
 
         for wall in self.walls:
             for cell in wall:
+                print("drawing wall")
                 pygame.draw.rect(
                     self.display,
                     GRAY,
@@ -251,29 +252,30 @@ class SnakeGame(snake.Snake):
         - Screen rendering
         - Frame rate control
         """
+        print("play")
         while not self.close_window:
-            while not self.game_started:
-                self.handle_events()
+            # while not self.game_started:
+            #     self.handle_events()
+            #     print("handle")
+            #     while self.key_buffer:
+            #         # key = self.key_buffer.popleft()
+            #         # if key == pygame.K_n:
+            #         #     self.toggle_numbered_fruits_from_menu()
+            #         # elif key in (pygame.K_3, pygame.K_4, pygame.K_5):
+            #         #     self.select_fruit_count(key - pygame.K_0)
+            #         # elif key == pygame.K_RETURN:
+            #         #     self.game_started = True
+            #         #     self.update_window_title()
+            #         # elif key == pygame.K_q:
+            #         #     self.close_window = True
 
-                while self.key_buffer:
-                    key = self.key_buffer.popleft()
-                    if key == pygame.K_n:
-                        self.toggle_numbered_fruits_from_menu()
-                    elif key in (pygame.K_3, pygame.K_4, pygame.K_5):
-                        self.select_fruit_count(key - pygame.K_0)
-                    elif key == pygame.K_RETURN:
-                        self.game_started = True
-                        self.update_window_title()
-                    elif key == pygame.K_q:
-                        self.close_window = True
+                # self.display.fill(BLUE)
+                # pygame.display.update()
+                # self.clock.tick(self.SNAKE_SPEED)
 
-                self.display.fill(BLUE)
-                pygame.display.update()
-                self.clock.tick(self.SNAKE_SPEED)
-
-                if self.close_window:
-                    pygame.quit()
-                    quit()
+                # if self.close_window:
+                #     pygame.quit()
+                #     quit()
 
             while self.game_over:
                 self.game_started = False
@@ -292,22 +294,25 @@ class SnakeGame(snake.Snake):
                             self.close_window = True
                             self.game_over = False
                         if event.key == pygame.K_c:
-                            self.__init__(
+                            max_walls = self.max_walls
+                            SnakeGame.__init__(self,
                                 numbered_fruits=self.numbered_fruits_setting,
                                 fruit_count=self.fruit_count_setting,
                                 bouncing = self.bouncing_setting
+                                    
                             )
+                            self.max_walls = max_walls                      
                             self.game_started = True
                             self.update_window_title()
                             self.play()
-                        if event.key == pygame.K_n:
-                            self.toggle_numbered_fruits_from_menu()
-                        if event.key in (pygame.K_3, pygame.K_4, pygame.K_5):
-                            self.select_fruit_count(event.key - pygame.K_0)
-                            selected_walls = self.max_walls
-                            self.__init__()
-                            self.max_walls = selected_walls
-                            return self.play()
+                        # if event.key == pygame.K_n:
+                        #     self.toggle_numbered_fruits_from_menu()
+                        # if event.key in (pygame.K_3, pygame.K_4, pygame.K_5):
+                        #     self.select_fruit_count(event.key - pygame.K_0)
+                        #     selected_walls = self.max_walls
+                        #     self.__init__()
+                        #     self.max_walls = selected_walls
+                        #     return self.play()
             self.handle_events()
             self.process_key_buffer()
             self.process()
@@ -338,23 +343,21 @@ class SnakeGame(snake.Snake):
 
 class Bouncing_Snake_Game(SnakeGame):
     def __init__(self):
-        super().__init__(bouncing=True)
+        super().__init__(numbered_fruits=False, fruit_count= 3, bouncing=True)
 class Extra_Walls_Snake_Game(SnakeGame):
     def __init__(self):
-        super().__init__(bouncing=False)
+        super().__init__(numbered_fruits=False, fruit_count = 3, bouncing=False)
         self.select_wall_count()
+class Numbered_Fruit_Game(SnakeGame):
+    def __init__(self, number_of_fruits):
+        super().__init__(numbered_fruits=True, fruit_count = number_of_fruits, bouncing=False)
 
 if __name__ == "__main__":
     args = parse_args()
-
-    game = SnakeGame(
-        numbered_fruits=args.numbered_fruits is not None,
-        fruit_count=args.numbered_fruits or 5,
-    )
-    game.play()
-    #game = Bouncing_Snake_Game()
-    game = Extra_Walls_Snake_Game()
-    if not game.close_window:
-        game.play()
+    game = None
+    args.numbered_fruits = 5
+    if args.numbered_fruits is not None:
+        game = Numbered_Fruit_Game(args.numbered_fruits)
     else:
-        pygame.quit()
+        game = Bouncing_Snake_Game()
+    game.play()

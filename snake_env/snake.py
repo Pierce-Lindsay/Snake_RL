@@ -51,6 +51,7 @@ class Snake:
         self.is_eating = False  #!< Tracks if snake is currently eating food
         self.game_started = False
         
+        
         # Snake properties
         self.snake_list = []    #!< List of coordinates for each snake segment
         self.snake_length = 1   #!< Current length of the snake
@@ -151,7 +152,6 @@ class Snake:
             + [self.food_position.tolist()]
             + [cell for wall in self.walls for cell in wall]
         )
-
         for x in range(0, self.SCREEN_WIDTH, self.SNAKE_BLOCK):
             for y in range(0, self.SCREEN_HEIGHT, self.SNAKE_BLOCK):
 
@@ -178,18 +178,18 @@ class Snake:
                     # Prevent overlap with snake, food, or other walls
                     if any(cell in occupied for cell in wall):
                         continue
-
                     possible_walls.append(wall)
 
         if not possible_walls:
             return
 
         # Remove oldest wall when maximum is reached
-        if len(self.walls) >= self.max_walls and len(self.walls):
-            self.walls.pop(0)
+        if self.max_walls > 0:
+            if len(self.walls) >= self.max_walls:
+                self.walls.pop(0)
 
-        # Add a randomly selected wall
-        self.walls.append(random.choice(possible_walls))
+            # Add a randomly selected wall
+            self.walls.append(random.choice(possible_walls))
 
 
     def create_food(self):
@@ -333,7 +333,8 @@ class Snake:
         """
         self.game_started = True
         self.update_snake_position()  # Move snake head
-        self.bouncing_fruit.update(self)
+        if self.moving_fruit:
+            self.bouncing_fruit.update(self)
         self.check_collisions()       # Check for game-ending conditions
         self.update_snake_list()      # Update body positions
         self.eat_food()               # Handle food interactions
