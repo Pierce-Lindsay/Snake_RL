@@ -29,6 +29,7 @@ BLACK = (0, 0, 0)          #!< Color for snake body and text
 RED = (213, 50, 80)        #!< Color for food and game over message
 GREEN = (0, 255, 0)        #!< Unused but available for customization
 BLUE = (50, 153, 213)      #!< Color for background
+GRAY = (128, 128, 128)     #!< Dynamic walls
 
 
 def parse_args(argv=None):
@@ -55,7 +56,8 @@ class SnakeGame(snake.Snake):
     - Game loop management
     """
 
-    def __init__(self, render=None, numbered_fruits=False, fruit_count=5):
+    def __init__(self, render=None, numbered_fruits=False, fruit_count=5, bouncing = False):
+
         """! Initialize the graphical Snake game instance.
         
         Sets up:
@@ -68,11 +70,13 @@ class SnakeGame(snake.Snake):
         """
         super().__init__(
             numbered_fruits=numbered_fruits,
-            fruit_count=fruit_count,
+            fruit_count=fruit_count, moving_fruit=bouncing
         )
         self.numbered_fruits_setting = numbered_fruits
         self.fruit_count_setting = fruit_count
+        self.bouncing_setting = bouncing
         self.game_started = False
+
         self.display = pygame.display.set_mode((self.SCREEN_WIDTH, self.SCREEN_HEIGHT))
         self.clock = pygame.time.Clock()
         self.close_window = False    #!< Flag to control game window closure
@@ -125,6 +129,17 @@ class SnakeGame(snake.Snake):
         """
         value = FONT_STYLE.render("Your Score: " + str(score), True, BLACK)
         self.display.blit(value, [0, 0])
+
+    def draw_walls(self):
+        """Draw all active dynamic walls."""
+
+        for wall in self.walls:
+            for cell in wall:
+                pygame.draw.rect(
+                    self.display,
+                    GRAY,
+                    [cell[0], cell[1], self.SNAKE_BLOCK, self.SNAKE_BLOCK]
+                )
 
     def draw_snake(self):
         """! Render the snake on screen.
@@ -190,6 +205,42 @@ class SnakeGame(snake.Snake):
                 self.displacement[0] = 0
                 self.displacement[1] = self.SNAKE_BLOCK
 
+    def select_wall_count(self):
+        """Let the player select the maximum number of walls."""
+
+        while not self.close_window:
+            self.display.fill(BLUE)
+
+            title = FONT_STYLE.render("Choose Maximum Walls", True, WHITE)
+            option1 = FONT_STYLE.render("Press 1: One Wall", True, WHITE)
+            option3 = FONT_STYLE.render("Press 3: Three Walls", True, WHITE)
+            option5 = FONT_STYLE.render("Press 5: Five Walls", True, WHITE)
+
+            self.display.blit(title, (55, 60))
+            self.display.blit(option1, (85, 120))
+            self.display.blit(option3, (85, 160))
+            self.display.blit(option5, (85, 200))
+
+            pygame.display.update()
+
+            for event in pygame.event.get():
+                if event.type == pygame.QUIT:
+                    self.close_window = True
+                    return
+
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_1:
+                        self.max_walls = 1
+                        return
+                    elif event.key == pygame.K_3:
+                        self.max_walls = 3
+                        return
+                    elif event.key == pygame.K_5:
+                        self.max_walls = 5
+                        return
+
+            self.clock.tick(30)
+
     def play(self):
         """! Main game loop.
         
@@ -228,7 +279,10 @@ class SnakeGame(snake.Snake):
                 self.game_started = False
                 self.update_window_title()
                 self.display.fill(BLUE)
-                self.display_message("You Lost! Press Q-Quit or C-Play Again", RED)
+                if self.game_won:
+                    self.display_message("You Win! Press Q or C", GREEN)
+                else:
+                    self.display_message("You Lost! Press Q or C", RED)
                 self.display_score(self.snake_length - 1)
                 pygame.display.update()
 
@@ -241,6 +295,7 @@ class SnakeGame(snake.Snake):
                             self.__init__(
                                 numbered_fruits=self.numbered_fruits_setting,
                                 fruit_count=self.fruit_count_setting,
+                                bouncing = self.bouncing_setting
                             )
                             self.game_started = True
                             self.update_window_title()
@@ -249,7 +304,10 @@ class SnakeGame(snake.Snake):
                             self.toggle_numbered_fruits_from_menu()
                         if event.key in (pygame.K_3, pygame.K_4, pygame.K_5):
                             self.select_fruit_count(event.key - pygame.K_0)
-
+                            selected_walls = self.max_walls
+                            self.__init__()
+                            self.max_walls = selected_walls
+                            return self.play()
             self.handle_events()
             self.process_key_buffer()
             self.process()
@@ -267,6 +325,8 @@ class SnakeGame(snake.Snake):
                 if self.numbered_fruits:
                     label = self.fruit_font.render(str(number), True, WHITE)
                     self.display.blit(label, [position[0] + 1, position[1] - 2])
+
+            self.draw_walls()
             self.draw_snake()
             self.display_score(self.snake_length - 1)
             
@@ -276,6 +336,13 @@ class SnakeGame(snake.Snake):
         pygame.quit()
         quit()
 
+class Bouncing_Snake_Game(SnakeGame):
+    def __init__(self):
+        super().__init__(bouncing=True)
+class Extra_Walls_Snake_Game(SnakeGame):
+    def __init__(self):
+        super().__init__(bouncing=False)
+        self.select_wall_count()
 
 if __name__ == "__main__":
     args = parse_args()
@@ -285,3 +352,9 @@ if __name__ == "__main__":
         fruit_count=args.numbered_fruits or 5,
     )
     game.play()
+    #game = Bouncing_Snake_Game()
+    game = Extra_Walls_Snake_Game()
+    if not game.close_window:
+        game.play()
+    else:
+        pygame.quit()
