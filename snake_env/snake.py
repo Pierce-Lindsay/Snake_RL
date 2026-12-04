@@ -35,7 +35,7 @@ class Snake:
     BOUNCING_FRUIT_SPEED = 0.25
     EATING_RANGE = 0.8
 
-    def __init__(self, moving_fruit = False):
+    def __init__(self, numbered_fruits=False, fruit_count=5, moving_fruit = False):
         """! Initialize a new Snake game instance.
         
         Sets up the initial game state with:
@@ -49,6 +49,7 @@ class Snake:
         self.game_over = False  #!< Tracks if game has ended due to collision
         self.game_won = False
         self.is_eating = False  #!< Tracks if snake is currently eating food
+        self.game_started = False
         
         # Snake properties
         self.snake_list = []    #!< List of coordinates for each snake segment
@@ -64,8 +65,10 @@ class Snake:
         ])  #!< Current position of snake head
         self.displacement = np.zeros(2,)  #!< Current movement vector
         
-        # Initialize food
-        self.create_food()  # Place first food item
+        self._validate_fruit_count(fruit_count)
+        self.numbered_fruits = numbered_fruits
+        self.fruit_count = fruit_count
+        self.create_food()
 
     def update_snake_position(self):
         """! Update snake head position based on current displacement.
@@ -86,9 +89,10 @@ class Snake:
     def check_collisions(self):
         """! Check for game-ending collisions.
         
-        Detects two types of collisions:
+        Detects collisions with:
         1. Wall collisions: Snake head touches screen boundaries
         2. Self collisions: Snake head touches any part of its body
+        3. Fruits numbered 2-5, which act as obstacles
         
         Sets game_over flag to True if any collision is detected.
         """
@@ -106,6 +110,13 @@ class Snake:
                 self.game_over = True
                 print("Game over: Own body crash")
 
+        if self.numbered_fruits:
+            for fruit_position in self.fruit_positions[1:]:
+                if np.array_equal(self.position, fruit_position):
+                    self.game_over = True
+                    print("Game over: Hit a fruit numbered above 1")
+                    break
+
         # Check dynamic wall collisions
         for wall in self.walls:
             for cell in wall:
@@ -116,7 +127,7 @@ class Snake:
 
             if self.game_over:
                 break
-
+                
     def update_snake_list(self):
         """! Update the list of snake body segments.
         
@@ -182,57 +193,132 @@ class Snake:
 
 
     def create_food(self):
-        """Generate food at a random unoccupied grid position."""
-        available_positions = []
-
-        # Collect all occupied wall cells
-        wall_cells = [
-            cell
-            for wall in self.walls
-            for cell in wall
-        ]
-
-        for x in range(0, self.SCREEN_WIDTH, self.SNAKE_BLOCK):
-            for y in range(0, self.SCREEN_HEIGHT, self.SNAKE_BLOCK):
-                position = [x, y]
-
-                # Avoid snake head, body, and all wall cells
-                if (not np.array_equal(position, self.position)
-                    and not any(np.array_equal(position, segment)
-                                for segment in self.snake_list)
-                    and position not in wall_cells):
-
-                    available_positions.append(position)
-
-        if available_positions:
-            self.food_position = np.array(
-                random.choice(available_positions), dtype=np.float64
-            )
-        else:
-            self.food_position = None
-            self.game_won = True
-            self.game_over = True
+        """! Generate classic food or the selected number of numbered fruits.
         
-        self.food_velocity = np.array([0,0])
-        if self.moving_fruit:
-            print("bouncing v")
-            self.food_velocity = self.generate_bouncing_velocity() * self.BOUNCING_FRUIT_SPEED
-        self.bouncing_fruit = bouncing_fruit.Bouncing_Fruit(self.food_position, self.food_velocity)
+        Places food randomly on screen with constraints:
+        - Aligns to SNAKE_BLOCK grid
+        - Keeps full blocks within screen boundaries
+        - Avoids the snake and other fruits
+        """
+        if not self.numbered_fruits:
+            """Generate food at a random unoccupied grid position."""
+            available_positions = []
+
+            # Collect all occupied wall cells
+            wall_cells = [
+                cell
+                for wall in self.walls
+                for cell in wall
+            ]
+
+            for x in range(0, self.SCREEN_WIDTH, self.SNAKE_BLOCK):
+                for y in range(0, self.SCREEN_HEIGHT, self.SNAKE_BLOCK):
+                    position = [x, y]
+
+                    # Avoid snake head, body, and all wall cells
+                    if (not np.array_equal(position, self.position)
+                        and not any(np.array_equal(position, segment)
+                                    for segment in self.snake_list)
+                        and position not in wall_cells):
+
+                        available_positions.append(position)
+
+            if available_positions:
+                self.food_position = np.array(
+                    random.choice(available_positions), dtype=np.float64
+                )
+            else:
+                self.food_position = None
+                self.game_won = True
+                self.game_over = True
+
+            self.food_velocity = np.array([0,0])
+            if self.moving_fruit:
+                print("bouncing v")
+                self.food_velocity = self.generate_bouncing_velocity() * self.BOUNCING_FRUIT_SPEED
+            self.bouncing_fruit = bouncing_fruit.Bouncing_Fruit(self.food_position, self.food_velocity)
+            return
+
+        self.fruit_positions = []
+        for _ in range(self.fruit_count):
+            position = self._random_empty_position()
+            if position is None:
+                self.game_over = True
+                break
+            self.fruit_positions.append(position)
+
+        self.food_position = self.fruit_positions[0] if self.fruit_positions else None
+
+    @staticmethod
+    def _validate_fruit_count(fruit_count):
+        if fruit_count not in (3, 4, 5):
+            raise ValueError("fruit_count must be 3, 4, or 5")
+
+    def set_numbered_fruits(self, enabled, fruit_count=None):
+        """! Set numbered-fruit mode and optionally select its fruit count."""
+        if fruit_count is not None:
+            self._validate_fruit_count(fruit_count)
+        if self.game_started:
+            return
+        if fruit_count is not None:
+            self.fruit_count = fruit_count
+        self.numbered_fruits = bool(enabled)
+        self.create_food()
+
+    def toggle_numbered_fruits(self):
+        """! Toggle numbered-fruit mode and return the new state."""
+        if self.game_started:
+            return self.numbered_fruits
+        self.set_numbered_fruits(not self.numbered_fruits)
+        return self.numbered_fruits
+
+    def _random_empty_position(self):
+        """! Return a random grid position not occupied by the snake or a fruit."""
+        occupied = {
+            tuple(segment) for segment in self.snake_list
+        }
+        occupied.add(tuple(self.position))
+        occupied.update(tuple(position) for position in self.fruit_positions)
+
+        available = [
+            (x, y)
+            for x in range(0, self.SCREEN_WIDTH, self.SNAKE_BLOCK)
+            for y in range(0, self.SCREEN_HEIGHT, self.SNAKE_BLOCK)
+            if (x, y) not in occupied
+        ]
+        if not available:
+            return None
+
+        return np.array(random.choice(available), dtype=float)
 
     def eat_food(self):
         """! Check for food consumption and handle growth.
         
         Performs these operations:
-        1. Checks if snake head overlaps with food position
-        2. Increases snake length if food is eaten
-        3. Generates new food position after consumption
+        1. Checks if snake head overlaps with fruit 1
+        2. Increases snake length if fruit 1 is eaten
+        3. Shifts remaining fruits down and generates a new fruit at the selected count
         4. Updates is_eating flag for reward calculation
         """
+        if self.game_over:
+            self.is_eating = False
+            return
+
         self.is_eating = np.allclose(self.position, self.food_position, atol = self.SNAKE_BLOCK * self.EATING_RANGE)
         if self.is_eating:
             self.snake_length += 1
-            self.create_food()
             self.create_wall()
+            if self.numbered_fruits:
+                self.fruit_positions = self.fruit_positions[1:]
+                new_fruit = self._random_empty_position()
+                if new_fruit is None:
+                    self.game_over = True
+                    print("Game over: No space for a new fruit")
+                else:
+                    self.fruit_positions.append(new_fruit)
+                self.food_position = self.fruit_positions[0]
+            else:
+                self.create_food()
 
     def process(self):
         """! Process one complete game tick.
@@ -245,6 +331,7 @@ class Snake:
         
         This method should be called once per game tick/frame.
         """
+        self.game_started = True
         self.update_snake_position()  # Move snake head
         self.bouncing_fruit.update(self)
         self.check_collisions()       # Check for game-ending conditions
