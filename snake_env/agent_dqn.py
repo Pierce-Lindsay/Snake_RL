@@ -60,12 +60,11 @@ class Agent_DQN(SnakeAI):
         # self.writer = SummaryWriter("runs/10k/")
         
         if args.test:
-            # c = torch.load(Data/2000__2026-12-04_23-06-51/emergency_save_1000.pth',map_location = self.device)
-            path ='Data/2000__2026-12-04_23-06-51/model-2000.pth'
+            
+            path ='Final_CNN_Model.pth'
             #you can load your model here
             print(f'loading trained {path} model')
             self.model.load_state_dict(torch.load(path,map_location = self.device))
-            # self.model.load_state_dict(c["model_state_dict"])
             self.model.eval()
 
     def init_game_setting(self):
