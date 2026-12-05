@@ -5,7 +5,7 @@ import numpy as np
 from collections import deque
 import os
 import sys
-import datetime
+from datetime import datetime
 
 import torch
 import torch.nn.functional as F
@@ -13,7 +13,7 @@ import torch.optim as optim
 # from torch.utils.tensorboard import SummaryWriter
 import matplotlib.pyplot as plt
 import copy
-
+import os
 from train import SnakeAI
 from dqn_model import DQN
 """
@@ -38,29 +38,34 @@ class Agent_DQN(SnakeAI):
         """
 
         super().__init__()
-        self.num_episodes = 10000
+        self.num_episodes = 50000
+        self.directory = f"Data/{self.num_episodes}__{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}"
+        os.makedirs(self.directory)
         self.gamma = 0.99
         self.lr = 1.5e-4
         self.batch_size = 32
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.epsilon = 1.0
-        self.epsilon_min = 0.075
-        self.decay_length = 0.85 * self.num_episodes
+        self.epsilon_min = 0.05
+        self.decay_length = 0.65 * self.num_episodes
         self.decay_rate = (self.epsilon - self.epsilon_min)/self.decay_length
-        self.r_buffer = deque(maxlen=10000)
+        self.r_buffer = deque(maxlen=50000)
         self.model = DQN().to(self.device)
         self.target = copy.deepcopy(self.model).to(self.device)
         self.target.eval()
         self.learn_steps = 0
-        self.update_freq = 5000
-        self.truncated_step = 1000
+        self.update_freq = 1000
+        self.truncated_step = 750
         self.optimizer = optim.Adam(self.model.parameters(), lr=self.lr)
         # self.writer = SummaryWriter("runs/10k/")
         
         if args.test:
+            # c = torch.load(Data/2000__2026-12-04_23-06-51/emergency_save_1000.pth',map_location = self.device)
+            path ='Data/2000__2026-12-04_23-06-51/model-2000.pth'
             #you can load your model here
-            print('loading trained model')
-            self.model.load_state_dict(torch.load("model-5000.pth",map_location = self.device))
+            print(f'loading trained {path} model')
+            self.model.load_state_dict(torch.load(path,map_location = self.device))
+            # self.model.load_state_dict(c["model_state_dict"])
             self.model.eval()
 
     def init_game_setting(self):
@@ -109,7 +114,7 @@ class Agent_DQN(SnakeAI):
         """
         return random.sample(self.r_buffer, self.batch_size)
     
-    def make_plots(self,total_rewards, epsilon_values):
+    def make_plots(self,total_rewards, epsilon_values, episode):
         episodes = np.arange(1, len(total_rewards)+1)
         fig, ax1 = plt.subplots(figsize=(12,6))
 
@@ -124,7 +129,7 @@ class Agent_DQN(SnakeAI):
 
         plt.title("Training")
         fig.tight_layout()
-        fig.savefig("Reward-10000.png")
+        fig.savefig(os.path.join(self.directory,f"Reward-{episode}.png"))
 
 
     def train(self):
@@ -203,15 +208,23 @@ class Agent_DQN(SnakeAI):
             last_30.append(total_reward)
             total_rewards.append(float(np.mean(last_30)))
             epsilon_values.append(self.epsilon)
-            print(
-                f"Episode: {episode + 1} | "
-                f"Episode reward: {total_reward:.2f} | "
-                f"Loss: {avg_loss:.2f} | "
-                f"Steps: {steps} | "
-                f"Epsilon: {self.epsilon:.3f}"
-                )
-        torch.save(self.model.state_dict(), "model.pth")
-        print("Model saved to model-10000.pth")
+            if (episode +1) % 100 == 0:
+                print(
+                    f"Episode: {episode + 1} | "
+                    f"Episode reward: {total_reward:.2f} | "
+                    f"Loss: {avg_loss:.2f} | "
+                    f"Steps: {steps} | "
+                    f"Epsilon: {self.epsilon:.3f}"
+                    )
+            if (episode +1) % 1000 == 0:
+                checkpoint = {"episode": episode + 1,
+                            "model_state_dict": self.model.state_dict(),
+                            "epsilon": self.epsilon}
+                torch.save(checkpoint, os.path.join(self.directory,f"emergency_save_{episode+1}.pth"))
+            if (episode +1) % 25000 == 0:
+                self.make_plots(total_rewards, epsilon_values, episode +1)
+        torch.save(self.model.state_dict(), os.path.join(self.directory,f"model-{self.num_episodes}.pth"))
+        print(f"Model saved to model-{self.num_episodes}.pth")
         # self.writer.close()
-        self.make_plots(total_rewards, epsilon_values)
-        print("Plot saved to Reward-10000.png")
+        self.make_plots(total_rewards, epsilon_values, self.num_episodes)
+        print(f"Plot saved to Reward-{self.num_episodes}.png")

@@ -11,6 +11,7 @@ def test(agent, total_episodes=100, lives = 1):
         agent.reset()
         episode_reward = 0.0
         for _ in range(lives):
+            steps = 0
             state = agent.make_board()
             agent.init_game_setting()
             terminated = False
@@ -21,9 +22,11 @@ def test(agent, total_episodes=100, lives = 1):
                 reward = agent._calculate_reward()
                 episode_reward += reward
                 terminated = agent.game_over
-                if terminated:
+                truncated = (steps >= agent.truncated_step)
+                if terminated or truncated:
                     break
                 state = agent.make_board()
+                steps += 1
         rewards.append(episode_reward)
     print(f'Run {total_episodes} episodes for {lives} life/lives each.')
     print('Mean:', np.mean(rewards))

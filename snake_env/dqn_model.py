@@ -25,9 +25,9 @@ class DQN(nn.Module):
             nn.ReLU(),
             nn.Conv2d(64, 64, kernel_size = 3, padding=1),
             nn.ReLU(),
-            nn.AdaptiveAvgPool2d((4, 4)),
+            nn.AdaptiveAvgPool2d((7, 10)),
             nn.Flatten(),
-            nn.Linear(64*4*4,256),
+            nn.Linear(64*7*10,256),
             nn.ReLU(),
             nn.Linear(256,num_actions))
 
