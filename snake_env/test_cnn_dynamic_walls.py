@@ -93,7 +93,10 @@ for result in results:
     )
 
 # Save results
-with open("cnn_dynamic_walls_results.csv", "w", newline="") as f:
+# Save results
+output_file = "results/dynamic_walls/evaluations/cnn_dynamic_walls_results.csv"
+
+with open(output_file, "w", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=results[0].keys())
     writer.writeheader()
     writer.writerows(results)
@@ -103,4 +106,4 @@ print("\nFinal Results:")
 for result in results:
     print(result)
 
-print("\nResults saved to cnn_dynamic_walls_results.csv")
+print(f"\nResults saved to {output_file}")
